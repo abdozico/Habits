@@ -1,0 +1,25 @@
+# Alternative Deploy Without Redirects
+
+If you're getting "Access Denied", try deploying WITHOUT these files:
+
+## Files to EXCLUDE temporarily:
+1. _redirects
+2. netlify.toml
+
+## Steps:
+1. Create a NEW folder called "Habit Tracker Clean"
+2. Copy ONLY these files:
+   - index.html
+   - app.js
+   - manifest.json
+   - sw.js
+   - All .mp3 files (5 files)
+   - All .svg files (2 files)
+   - start.html (optional)
+   
+3. Deploy this clean folder to Netlify
+4. It should work!
+
+## Why?
+Sometimes Netlify doesn't like the redirect rules.
+Try deploying without configuration files first.

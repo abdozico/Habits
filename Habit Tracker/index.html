@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Habit Journal</title>
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap"
+        rel="stylesheet">
+    <!-- PWA Support -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#2c2c2c">
+    <link rel="apple-touch-icon" href="./icon-192.svg">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* Paper Theme (Light) - Default */
+            --font-headings: 'Crimson Text', serif;
+            --font-body: 'DM Mono', monospace;
+
+            /* Standard "Black Ink" */
+            --ink: #2c2c2c;
+            --border: #2c2c2c;
+            --primary: #2c2c2c;
+
+            --paper-bg: #f5f5f7;
+            --paper-card: #ffffff;
+            --highlight: #e0e0e0;
+            --highlight: #e0e0e0;
+            --muted: #888888;
+            --radius-btn: 20px;
+            /* Increased radius */
+            --radius-card: 24px;
+            /* New Card radius */
+            --radius-input: 14px;
+            /* New Input radius */
+            --border-width: 1.5px;
+            --name-col-width: 200px;
+            --col-width: 50px;
+        }
+
+        /* Global Reset */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+
+        /* Color Variations (Light Mode) */
+        [data-color="blue"] {
+            --ink: #1e3a8a;
+            --border: #1e3a8a;
+            --primary: #1e3a8a;
+        }
+
+        [data-color="green"] {
+            --ink: #064e3b;
+            --border: #064e3b;
+            --primary: #064e3b;
+        }
+
+        [data-color="crimson"] {
+            --ink: #7f1d1d;
+            --border: #7f1d1d;
+            --primary: #7f1d1d;
+        }
+
+        [data-color="sepia"] {
+            --ink: #4a3b32;
+            --border: #4a3b32;
+            --primary: #4a3b32;
+            --paper-bg: #fdf5e6;
+        }
+
+        [data-theme="dark"] {
+            --paper-bg: #121212;
+            --paper-card: #1E1E1E;
+            --ink: #e0e0e0;
+            --border: #444444;
+            --primary: #ffffff;
+            --accent: #A89F91;
+            --font-body: monospace;
+        }
+
+        /* Dark Mode Color Overrides (Lighten for visibility) */
+        [data-theme="dark"][data-color="blue"] {
+            --ink: #60a5fa;
+            --border: #60a5fa;
+            --primary: #60a5fa;
+        }
+
+        [data-theme="dark"][data-color="green"] {
+            --ink: #4ade80;
+            --border: #4ade80;
+            --primary: #4ade80;
+        }
+
+        [data-theme="dark"][data-color="crimson"] {
+            --ink: #f87171;
+            --border: #f87171;
+            --primary: #f87171;
+        }
+
+        [data-theme="dark"][data-color="sepia"] {
+            --ink: #e6c9a8;
+            --border: #e6c9a8;
+            --primary: #e6c9a8;
+            --paper-bg: #2c241b;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background-color: var(--paper-bg);
+            color: var(--ink);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Paper Texture Overlay */
+        body::before {
+            content: "";
+            position: fixed;
+            /* Fixed to viewport */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            /* Lower baseFrequency for coarser grain (0.8 -> 0.6) */
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.5'/%3E%3C/svg%3E");
+            opacity: 0.4;
+            /* Considerably higher opacity */
+            pointer-events: none;
+            z-index: 9999;
+            mix-blend-mode: multiply;
+        }
+
+        [data-theme="dark"] body::before {
+            /* Keep same noise */
+            opacity: 0.2;
+            mix-blend-mode: overlay;
+        }
+
+        h1,
+        h2,
+        h3,
+        .serif-font {
+            font-family: var(--font-headings);
+            font-weight: normal;
+        }
+
+        /* header */
+        .header-bar {
+            background: var(--paper-bg);
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-bottom: 2px;
+            border-bottom: var(--border-width) solid var(--border);
+            z-index: 100;
+        }
+
+        .progress-highlighter-container {
+            height: 8px;
+            width: 100%;
+            background: transparent;
+            position: relative;
+        }
+
+        .progress-highlighter {
+            height: 100%;
+            width: 0%;
+            background: var(--ink);
+            opacity: 0.15;
+            transition: width 0.5s ease;
+        }
+
+        .controls-row {
+            padding: 10px 20px;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+        }
+
+        .date-display {
+            font-family: var(--font-headings);
+            font-size: 18px;
+            font-style: italic;
+            justify-self: start;
+        }
+
+        .header-center {
+            justify-self: center;
+        }
+
+        .header-right {
+            justify-self: end;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-ink {
+            background: transparent;
+            border: var(--border-width) solid var(--border);
+            color: var(--ink);
+            padding: 8px 16px;
+            font-family: var(--font-headings);
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: var(--radius-btn);
+            font-weight: bold;
+        }
+
+        .btn-icon {
+            font-size: 22px;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: var(--ink);
+        }
+
+        /* Grid Nav */
+        .grid-nav-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            padding: 10px;
+            background: var(--paper-bg);
+            border-bottom: var(--border-width) solid var(--border);
+        }
+
+        .btn-nav {
+            background: var(--paper-card);
+            border: var(--border-width) solid var(--border);
+            width: 40px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-family: var(--font-body);
+            cursor: pointer;
+            font-family: var(--font-body);
+            font-weight: bold;
+            border-radius: 10px;
+            /* Rounded Nav Buttons */
+        }
+
+        .btn-nav:active {
+            background: var(--ink);
+            color: var(--paper-bg);
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .grid-container-wrapper {
+            flex: 1;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .month-grid-container {
+            display: grid;
+            gap: 0;
+            gap: 0;
+            border: var(--border-width) solid var(--border);
+            background: var(--border);
+            border-radius: var(--radius-card);
+            /* Rounded Grid */
+            overflow: hidden;
+        }
+
+        .month-grid-container>div {
+            background: var(--paper-card);
+            box-shadow: 0 0 0 0.5px var(--border);
+        }
+
+        .grid-cell {
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 50px;
+        }
+
+        .grid-row-header {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            justify-content: flex-start;
+            background: var(--paper-card);
+            border-right: var(--border-width) solid var(--border);
+            cursor: pointer;
+        }
+
+        .habit-name-box {
+            font-family: var(--font-headings);
+            font-size: 15px;
+            padding: 0 15px;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+        }
+
+        .habit-name-box:hover {
+            background: rgba(0, 0, 0, 0.03);
+        }
+
+        .day-header {
+            flex-direction: column;
+            gap: 2px;
+            font-size: 14px;
+            background: var(--paper-bg) !important;
+            font-weight: bold;
+            border-bottom: var(--border-width) solid var(--border) !important;
+            padding: 8px;
+        }
+
+        .habit-check-cell {
+            cursor: pointer;
+        }
+
+        .habit-check-cell.future-locked {
+            cursor: not-allowed;
+            background: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0, 0, 0, 0.02) 5px, rgba(0, 0, 0, 0.02) 10px);
+            opacity: 0.5;
+        }
+
+        .checkbox-ink {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--paper-card);
+            font-size: 14px;
+        }
+
+        .checked .checkbox-ink,
+        .checkbox-ink.checked {
+            background: var(--ink);
+            color: var(--paper-card);
+        }
+
+        .future-locked .checkbox-ink {
+            border-color: var(--muted);
+            opacity: 0.3;
+        }
+
+        /* Mobile */
+        .mobile-view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        /* NEW: Mobile Header Row for Nav */
+        .mobile-nav-row {
+            display: flex;
+            align-items: center;
+            border-bottom: var(--border-width) solid var(--border);
+            height: 80px;
+        }
+
+        .mobile-nav-btn {
+            width: 50px;
+            height: 100%;
+            border: none;
+            background: var(--paper-bg);
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--ink);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* Previous has right border */
+        .mobile-prev-btn {
+            border-right: var(--border-width) solid var(--border);
+        }
+
+        /* Next has left border */
+        .mobile-next-btn {
+            border-left: var(--border-width) solid var(--border);
+        }
+
+        .date-slider {
+            display: flex;
+            gap: 0;
+            overflow-x: auto;
+            flex: 1;
+            height: 100%;
+            scrollbar-width: none;
+        }
+
+        .date-card {
+            min-width: 60px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--paper-bg);
+            border-right: 1px solid var(--border) !important;
+            border: none;
+            flex-shrink: 0;
+            border-radius: 12px;
+            /* Rounded Date Pills */
+            margin: 4px;
+            /* Spacing for pills */
+        }
+
+        .date-card.active {
+            background: var(--ink);
+            color: var(--paper-bg);
+        }
+
+        .mobile-habit-card {
+            background: var(--paper-card);
+            margin-bottom: 10px;
+            /* Spacing */
+            padding: 20px;
+            border: 1px solid var(--border);
+            /* Full border */
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-radius: var(--radius-card);
+            /* Rounded Card */
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.05);
+            /* Subtle depth */
+        }
+
+        /* Stats */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-panel {
+            background: var(--paper-card);
+            border: var(--border-width) solid var(--border);
+            border-radius: var(--radius-card);
+            /* Rounded Panel */
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .stat-panel.full-width {
+            grid-column: span 2;
+        }
+
+        .stat-label {
+            font-family: var(--font-headings);
+            font-size: 14px;
+            opacity: 0.7;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            font-family: var(--font-body);
+        }
+
+        .stat-sub {
+            font-size: 12px;
+            margin-top: 5px;
+            opacity: 0.6;
+        }
+
+        .bottom-nav {
+            background: var(--paper-card);
+            border-top: var(--border-width) solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            padding: 12px;
+        }
+
+        .nav-tab {
+            opacity: 0.5;
+            cursor: pointer;
+        }
+
+        .nav-tab.active {
+            opacity: 1;
+            text-decoration: underline;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(2px);
+            display: none;
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--paper-card);
+            width: 90%;
+            max-width: 400px;
+            border: var(--border-width) solid var(--border);
+            padding: 24px;
+            box-shadow: 10px 10px 0px rgba(0, 0, 0, 0.1);
+            border-radius: var(--radius-card);
+            /* Rounded Modal */
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 16px;
+            border: var(--border-width) solid var(--border);
+            background: var(--paper-bg);
+            color: var(--ink);
+            font-family: var(--font-body);
+            font-size: 16px;
+            box-sizing: border-box;
+            font-size: 16px;
+            box-sizing: border-box;
+            border-radius: var(--radius-input);
+            /* Rounded Inputs */
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            border-radius: var(--radius-btn);
+            background: var(--ink);
+            color: var(--paper-bg);
+            border: none;
+            font-family: var(--font-headings);
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .controls-row {
+                grid-template-columns: 1fr auto 1fr;
+            }
+
+            .grid-container-wrapper {
+                display: none;
+            }
+
+            .grid-nav-row {
+                display: none;
+            }
+
+            .mobile-view {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header-bar">
+        <div class="progress-highlighter-container">
+            <div class="progress-highlighter" id="globalProgressBar"></div>
+        </div>
+        <div class="controls-row">
+            <span class="date-display" id="dateDisplay">Today</span>
+            <div class="header-center">
+                <button class="btn-ink" id="addHabitBtn">+ NEW HABIT</button>
+            </div>
+            <div class="header-right">
+                <button class="btn-icon" id="settingsBtn" style="font-size:24px;">⚙️</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-nav-row" id="gridRefNav">
+        <button class="btn-nav" id="gridPrevMonthBtn" title="Previous Month">«</button>
+        <button class="btn-nav" id="gridPrevBtn" title="Previous Day">&lt;</button>
+        <button class="btn-ink" id="gridTodayBtn" style="border:none; min-width:150px; font-size:16px;">TODAY</button>
+        <button class="btn-nav" id="gridNextBtn" title="Next Day">&gt;</button>
+        <button class="btn-nav" id="gridNextMonthBtn" title="Next Month">»</button>
+    </div>
+
+    <div class="app-container">
+        <!-- Desktop: Rolling Grid -->
+        <div class="grid-container-wrapper view-section" id="desktopGridView">
+            <div class="month-grid-container" id="rollingGrid"></div>
+        </div>
+
+        <!-- Mobile: View -->
+        <div class="mobile-view view-section" id="mobileView">
+            <!-- Month Row -->
+            <div class="mobile-nav-row"
+                style="height:50px; border-bottom:none; justify-content:space-between; padding:0 10px;">
+                <button class="mobile-nav-btn mobile-prev-btn" id="mobilePrevMonthBtn"
+                    style="border:1px solid var(--border); width:40px; height:36px; border-radius:4px;">«</button>
+                <div id="mobileMonthDisplay"
+                    style="font-family:var(--font-headings); font-size:18px; font-weight:bold;">Month Year</div>
+                <button class="mobile-nav-btn mobile-next-btn" id="mobileNextMonthBtn"
+                    style="border:1px solid var(--border); width:40px; height:36px; border-radius:4px;">»</button>
+            </div>
+
+            <!-- Day Row -->
+            <div class="mobile-nav-row" style="height:60px; border-top:1px solid var(--border);">
+                <button class="mobile-nav-btn mobile-prev-btn" id="mobilePrevBtn">&lt;</button>
+                <div class="date-slider" id="mobileDateSlider"></div>
+                <button class="mobile-nav-btn mobile-next-btn" id="mobileNextBtn">&gt;</button>
+            </div>
+            <div style="flex:1; overflow-y:auto; background:var(--paper-bg);" id="mobileHabitList"></div>
+        </div>
+
+        <!-- Stats -->
+        <div class="view-section hidden" id="analysisView" style="padding:10px; overflow-y:auto; width: 100%;">
+            <div class="stat-grid" id="analysisContent"></div>
+            <!-- Fluid Chart -->
+            <div
+                style="margin-top:20px; height:250px; width:100%; border:1.5px solid var(--border); padding:10px; background:var(--paper-card); border-radius:var(--radius-card);">
+                <canvas id="paperChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-tab active" data-tab="journal"><span style="font-size:20px;">☰</span> JOURNAL</div>
+        <div class="nav-tab" data-tab="analysis"><span style="font-size:20px;">📈</span> REFLECT</div>
+    </div>
+
+    <!-- Habit Modal -->
+    <div class="modal-overlay" id="habitModal">
+        <div class="modal-card">
+            <h3 id="modalTitle" style="margin-top:0; border-bottom:2px solid var(--border); padding-bottom:10px;">New
+                Habit</h3>
+            <form id="habitForm">
+                <input type="hidden" id="habitId">
+                <label>HABIT NAME</label>
+                <input type="text" id="habitName" required style="font-weight:bold;">
+                <label>DURATION</label>
+                <select id="durationType" onchange="app.toggleDurationInput()">
+                    <option value="lifetime">Lifetime</option>
+                    <option value="days">Days</option>
+                    <option value="weeks">Weeks</option>
+                    <option value="months">Months</option>
+                </select>
+                <input type="number" id="durationValue" class="hidden" placeholder="Days">
+                <div style="display:flex; gap:10px; margin-top:20px;">
+                    <button type="button" id="deleteHabitBtn" onclick="app.deleteCurrentHabit()" class="btn-primary"
+                        style="background:#fff; border:1.5px solid var(--border); color:var(--ink); flex:1;">DELETE</button>
+                    <button type="submit" class="btn-primary" style="flex:2;">SAVE</button>
+                </div>
+            </form>
+            <button onclick="closeModal()"
+                style="margin-top:15px; background:none; border:none; width:100%; text-decoration:underline; cursor:pointer; color:var(--muted);">Close</button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-card">
+            <h3 style="margin-top:0; border-bottom:2px solid var(--border); padding-bottom:10px;">Settings</h3>
+
+            <div style="margin-bottom:20px;">
+                <label style="display:block; margin-bottom:10px; font-weight:bold;">APPEARANCE</label>
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border:1.5px solid var(--border); padding:10px;">
+                    <span>Dark Mode</span>
+                    <button class="btn-icon" id="themeToggleInSettings">◑</button>
+                </div>
+
+                <label style="display:block; margin-bottom:10px; font-size:14px;">Ink Color</label>
+                <div style="display:flex; gap:15px;">
+                    <div class="color-swatch" style="background:#1a1a1a;" onclick="app.setInk('default')"></div>
+                    <div class="color-swatch" style="background:#1e3a8a;" onclick="app.setInk('blue')"></div>
+                    <div class="color-swatch" style="background:#064e3b;" onclick="app.setInk('green')"></div>
+                    <div class="color-swatch" style="background:#7f1d1d;" onclick="app.setInk('crimson')"></div>
+                    <div class="color-swatch" style="background:#4a3b32;" onclick="app.setInk('sepia')"></div>
+                </div>
+                <style>
+                    .color-swatch {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        border: 2px solid var(--border);
+                    }
+
+                    .color-swatch:hover {
+                        transform: scale(1.1);
+                    }
+                </style>
+            </div>
+
+            <div style="margin-bottom:20px;">
+                <label style="display:block; margin-bottom:10px; font-weight:bold;">SOUNDS</label>
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border:1.5px solid var(--border); padding:10px;">
+                    <span>Mute Sounds</span>
+                    <button class="btn-icon" id="muteToggleInSettings">🔊</button>
+                </div>
+            </div>
+
+            <!-- Data Management Section -->
+            <div style="margin-bottom:20px;">
+                <label style="display:block; margin-bottom:10px; font-weight:bold;">DATA MANAGEMENT</label>
+                <div style="display:flex; gap:10px;">
+                    <button onclick="app.exportData()" class="btn-primary"
+                        style="background:var(--paper-bg); color:var(--ink); border:1.5px solid var(--border); flex:1;">
+                        ⬇ Backup (JSON)
+                    </button>
+                    <button onclick="app.triggerImport()" class="btn-primary"
+                        style="background:var(--paper-bg); color:var(--ink); border:1.5px solid var(--border); flex:1;">
+                        ⬆ Restore (JSON)
+                    </button>
+                </div>
+                <input type="file" id="importFile" accept=".json" style="display:none">
+            </div>
+
+            <div style="margin-bottom:20px; border-top:1px dashed var(--border); padding-top:20px;">
+                <label style="display:block; margin-bottom:10px; font-weight:bold; color:#d32f2f;">DANGER ZONE</label>
+
+                <!-- Main Reset Button -->
+                <button id="resetMenuBtn" onclick="app.toggleResetMenu()"
+                    style="width:100%; padding:12px; background:#fff; border:1.5px solid #d32f2f; color:#d32f2f; font-weight:bold; cursor:pointer;">
+                    RESET OPTIONS...
+                </button>
+
+                <!-- Reset Options Sub-menu (Hidden by default) -->
+                <div id="resetMenu" class="hidden"
+                    style="margin-top:15px; background:rgba(211, 47, 47, 0.05); padding:10px; border:1px solid #d32f2f;">
+                    <button onclick="app.resetData('habits')"
+                        style="width:100%; padding:8px; margin-bottom:5px; background:transparent; border:1px solid #d32f2f; color:#d32f2f; cursor:pointer;">Clear
+                        Habits Only</button>
+                    <button onclick="app.resetData('stats')"
+                        style="width:100%; padding:8px; margin-bottom:5px; background:transparent; border:1px solid #d32f2f; color:#d32f2f; cursor:pointer;">Clear
+                        History & Stats</button>
+                    <button onclick="app.resetData('all')"
+                        style="width:100%; padding:8px; background:#d32f2f; border:none; color:#fff; font-weight:bold; cursor:pointer;">FACTORY
+                        RESET (ALL)</button>
+                </div>
+            </div>
+
+            <button onclick="document.getElementById('settingsModal').classList.remove('active')"
+                style="margin-top:15px; background:none; border:none; width:100%; text-decoration:underline; cursor:pointer; color:var(--muted);">Close</button>
+        </div>
+    </div>
+
+    <script src="./app.js"></script>
+</body>
+
+</html>
